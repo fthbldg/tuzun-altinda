@@ -6,7 +6,7 @@
 <script type="importmap">{"imports":{"three":"./js/three.module.min.js"}}</script>
 <style>
 :root{color-scheme:dark;--ink:#f7ece8;--pink:#ff6bab;--mint:#a9f5e6;--deep:#150d14}
-*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:var(--deep);color:var(--ink);font:500 16px/1.5 Saira,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:var(--deep);color:var(--ink);font:500 16px/1.5 Saira,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
 [hidden]{display:none!important}#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .scr{position:fixed;inset:0;display:none;overflow:auto;padding:clamp(20px,5vw,72px)}.scr.on{display:flex;flex-direction:column;justify-content:center}
 #menu{background:linear-gradient(90deg,#150d14e8 0,#150d14a8 34%,#150d1400 64%)}#pause,#dead,#set,#help,#end{background:#150d14d9}#load{background:var(--deep)}
@@ -37,7 +37,7 @@ h1{margin:0 0 .1em;font-size:clamp(46px,8.4vw,116px);line-height:.88;font-weight
 .touch #vit{left:16px;bottom:12px;gap:14px}.touch .g{width:84px}.touch .g b,.touch #am b{font-size:30px}.touch #wp{right:auto;left:50%;bottom:10px;transform:translateX(-50%);text-align:center}.touch #slots{justify-content:center}.touch #sub{bottom:92px;font-size:16px}.touch #toast,.touch #saved{right:74px}.touch #use kbd,.touch .g span{display:none}
 @media(max-width:600px){.row{grid-template-columns:minmax(0,1fr)}#obj{left:16px;top:14px}#menu{background:linear-gradient(0deg,#150d14f0,#150d1466)}}
 @media(max-height:400px){#tc [data-t=light]{right:158px!important;bottom:26px!important}#tc [data-t=pause]{right:170px!important}}
-@media(max-height:400px){.touch #sub{left:calc(50% - 112px);max-width:calc(100vw - 250px)}}
+@media(orientation:landscape){.touch #sub{left:calc(50% - 112px);max-width:calc(100vw - 250px)}}
 @media(max-height:292px){#tc button{zoom:.84}}
 @media(prefers-reduced-motion:reduce){#obj.new,#hud.boot #vit{animation:none}}
 </style></head><body>
