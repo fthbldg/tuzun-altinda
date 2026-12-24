@@ -1,0 +1,55 @@
+// Parçacıklar, kırıklar, izler, mermiler ve son görüntü işleme
+import * as THREE from 'three';
+import { G, rnd, clamp } from './g.js';
+import { ray, hit, support, probe } from './world.js';
+import { glowTexture } from './textures.js';
+const NP = 900, pp = new Float32Array(NP * 3), pc = new Float32Array(NP * 4), ps = new Float32Array(NP), P = Array.from({ length: NP }, () => ({ l: 0 })); let pi = 0, pts, glow;
+const ND = 220, D = Array.from({ length: ND }, () => ({ l: 0 })); let di = 0, deb; const NB = 90; let bi = 0, holes; const NQ = 64; let bolts; export const shots = [];
+const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), e3 = new THREE.Euler(), c3 = new THREE.Color(), Z = new THREE.Vector3(0, 0, 1), zero = new THREE.Matrix4().makeScale(0, 0, 0);
+export const flashes = [], tracers = [];
+export function initFx(scene) {
+  glow = glowTexture(); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pp, 3)); g.setAttribute('c', new THREE.BufferAttribute(pc, 4)); g.setAttribute('s', new THREE.BufferAttribute(ps, 1));
+  pts = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: { t: { value: glow }, h: { value: 700 } }, vertexShader: 'attribute vec4 c;attribute float s;uniform float h;varying vec4 v;void main(){v=c;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=min(s*h/max(.2,-p.z),300.);}', fragmentShader: 'uniform sampler2D t;varying vec4 v;void main(){float a=texture2D(t,gl_PointCoord).a;gl_FragColor=vec4(v.rgb*v.a*a,v.a*a*.0);}', transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor })); pts.frustumCulled = false; scene.add(pts);
+  deb = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshPhongMaterial({ flatShading: true, emissive: 0xffffff, emissiveIntensity: .25 }), ND); deb.frustumCulled = false; deb.setColorAt(0, c3); scene.add(deb);
+  holes = new THREE.InstancedMesh(new THREE.CircleGeometry(.045, 7), new THREE.MeshBasicMaterial({ color: 0x080808, transparent: true, opacity: .75, polygonOffset: true, polygonOffsetFactor: -2 }), NB); holes.frustumCulled = false; scene.add(holes);
+  bolts = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial(), NQ); bolts.frustumCulled = false; bolts.setColorAt(0, c3); scene.add(bolts);
+  for (let i = 0; i < 3; i++) { const l = new THREE.PointLight(0xffffff, 0, 12, 1.4); scene.add(l); flashes.push({ l, t: 0, d: 1, i: 0 }); }
+  const tg = new THREE.CylinderGeometry(.012, .012, 1, 4); tg.rotateX(Math.PI / 2); for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })); m.visible = false; scene.add(m); tracers.push({ m, t: 0 }); }
+  clearFx();
+}
+export function clearFx() { P.forEach(p => p.l = 0); D.forEach((d, i) => { d.l = 0; deb.setMatrixAt(i, zero); }); for (let i = 0; i < NB; i++) holes.setMatrixAt(i, zero); holes.instanceMatrix.needsUpdate = deb.instanceMatrix.needsUpdate = true; shots.length = 0; }
+export function part(x, y, z, vx, vy, vz, life, size, col, o = {}) { const p = P[pi = (pi + 1) % NP]; c3.set(col); Object.assign(p, { x, y, z, vx, vy, vz, l: life, m: life, s: size, r: c3.r, g: c3.g, b: c3.b, gr: 0, dr: 0, a: 1, grow: 0, ...o }); }
+export function burst(x, y, z, n, col, { sp = 4, life = .5, size = .1, gr = 9, a = 1.4, up = 1, grow = 0 } = {}) { for (let i = 0; i < n; i++) { const t = rnd(6.28), u = rnd(-1, 1), k = Math.sqrt(1 - u * u), s = rnd(.3, 1) * sp; part(x, y, z, Math.cos(t) * k * s, u * s + up, Math.sin(t) * k * s, rnd(.5, 1) * life, rnd(.5, 1) * size, col, { gr, a, grow }); } }
+export function smoke(x, y, z, n = 4, a = .16) { for (let i = 0; i < n; i++) part(x + rnd(-.1, .1), y, z + rnd(-.1, .1), rnd(-.3, .3), rnd(.3, .9), rnd(-.3, .3), rnd(.5, 1.3), .25, 0x99a0a0, { a, grow: 1.2, dr: 1 }); }
+export function shards(x, y, z, n, col, sp = 4, size = .09) { for (let i = 0; i < n; i++) { const j = di = (di + 1) % ND; const d = D[j]; Object.assign(d, { x: x + rnd(-.2, .2), y: y + rnd(-.2, .2), z: z + rnd(-.2, .2), vx: rnd(-sp, sp), vy: rnd(.5, sp * 1.1), vz: rnd(-sp, sp), l: rnd(3, 6), s: rnd(.35, 1) * size, k: rnd(1.2, 2.8), a: rnd(6), b: rnd(6), w: rnd(-9, 9), gr: true }); deb.setColorAt(j, c3.set(col)); } deb.instanceColor.needsUpdate = true; }
+export function flash(x, y, z, col, i = 30, d = .1, dist = 12) { let f = flashes[0]; for (const q of flashes) if (q.t < f.t) f = q; f.l.position.set(x, y, z); f.l.color.set(col); f.l.distance = dist; f.t = f.d = d; f.i = i; }
+export function hole(x, y, z, nx, ny, nz, s = 1) { v3.set(nx, ny, nz); q4.setFromUnitVectors(Z, v3); m4.compose(v3.set(x + nx * .012, y + ny * .012, z + nz * .012), q4, s3.setScalar(s * rnd(.7, 1.3))); holes.setMatrixAt(bi = (bi + 1) % NB, m4); holes.instanceMatrix.needsUpdate = true; }
+export function tracer(ax, ay, az, bx, by, bz, col, w = 1, t = .07) { const q = tracers.find(q => q.t <= 0) || tracers[0]; v3.set(bx - ax, by - ay, bz - az); const l = v3.length(); q.m.position.set((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2); q.m.quaternion.setFromUnitVectors(Z, v3.normalize()); q.m.scale.set(w, w, l); q.m.material.color.set(col); q.t = q.d = t; q.m.visible = true; }
+export function shot(o) { if (shots.length < NQ) shots.push({ l: 5, s: .12, r: .1, gr: 0, ...o }); }
+export function updateFx(dt, h) {
+  pts.material.uniforms.h.value = h; let i = 0;
+  for (const p of P) { if (p.l > 0) { p.l -= dt; p.vy -= p.gr * dt; const k = Math.exp(-p.dr * dt); p.vx *= k; p.vy *= k; p.vz *= k; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.s += p.grow * dt; const a = clamp(p.l / p.m, 0, 1) * p.a; pp[i * 3] = p.x; pp[i * 3 + 1] = p.y; pp[i * 3 + 2] = p.z; pc[i * 4] = p.r; pc[i * 4 + 1] = p.g; pc[i * 4 + 2] = p.b; pc[i * 4 + 3] = a; ps[i] = p.s; i++; } }
+  pts.geometry.setDrawRange(0, i); for (const k of ['position', 'c', 's']) pts.geometry.attributes[k].needsUpdate = true;
+  let any = false; D.forEach((d, j) => { if (d.l <= 0) return; any = true; d.l -= dt; if (d.gr) { d.vy -= 14 * dt; const nx = d.x + d.vx * dt, nz = d.z + d.vz * dt, ny = d.y + d.vy * dt, s = support(d.x, d.y + .05, d.z, .01); if (ny < s + .03) { d.y = s + .03; d.vy = Math.abs(d.vy) * .32; d.vx *= .5; d.vz *= .5; d.w *= .4; if (d.vy < .6) d.gr = false; } else d.y = ny; d.x = nx; d.z = nz; d.a += d.w * dt; } const s = d.s * Math.min(1, d.l * 2); m4.compose(v3.set(d.x, d.y, d.z), q4.setFromEuler(e3.set(d.a, d.b, d.a * .7)), s3.set(s, s * d.k, s)); deb.setMatrixAt(j, d.l <= 0 ? zero : m4); }); if (any) deb.instanceMatrix.needsUpdate = true;
+  for (const f of flashes) { f.t -= dt; f.l.intensity = f.t > 0 ? f.i * f.t / f.d : 0; } for (const q of tracers) { q.t -= dt; if (q.t <= 0) q.m.visible = false; else q.m.material.opacity = q.t / q.d; }
+  shots.forEach((s, j) => { v3.set(s.vx, s.vy, s.vz).normalize(); q4.setFromUnitVectors(Z, v3); m4.compose(v3.set(s.x, s.y, s.z), q4, s3.set(s.s, s.s, s.s * (s.long || 2.6))); bolts.setMatrixAt(j, m4); bolts.setColorAt(j, c3.set(s.col).multiplyScalar(2.4)); }); bolts.count = shots.length; bolts.instanceMatrix.needsUpdate = true; bolts.instanceColor.needsUpdate = true;
+}
+export function glowSprite(col, size, op = .5) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glow, color: col, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false })); s.scale.setScalar(size); return s; }
+
+/* ---------- görüntü işleme: parlama, ton eşleme, vinyet ---------- */
+export class Post {
+  constructor(r) {
+    this.r = r; const o = { type: THREE.HalfFloatType, depthBuffer: false }; this.main = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); this.a = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, o)); this.b = [0, 1].map(() => new THREE.WebGLRenderTarget(4, 4, o));
+    this.cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); this.sc = new THREE.Scene(); this.sc.add(this.q); const vs = 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}', mk = (f, un) => new THREE.ShaderMaterial({ vertexShader: vs, fragmentShader: f, uniforms: un, depthTest: false, depthWrite: false });
+    this.br = mk('uniform sampler2D t;uniform vec2 p;varying vec2 u;vec3 f(vec2 o){vec3 c=min(texture2D(t,u+o*p).rgb,vec3(12.));float l=max(c.r,max(c.g,c.b));return c*smoothstep(.75,1.7,l);}void main(){gl_FragColor=vec4((f(vec2(-1.))+f(vec2(1.))+f(vec2(1.,-1.))+f(vec2(-1.,1.)))*.25,1.);}', { t: { value: null }, p: { value: new THREE.Vector2() } });
+    this.bl = mk('uniform sampler2D t;uniform vec2 d;varying vec2 u;void main(){vec3 c=texture2D(t,u).rgb*.227;c+=(texture2D(t,u+d*1.385).rgb+texture2D(t,u-d*1.385).rgb)*.316;c+=(texture2D(t,u+d*3.231).rgb+texture2D(t,u-d*3.231).rgb)*.0703;gl_FragColor=vec4(c,1.);}', { t: { value: null }, d: { value: new THREE.Vector2() } });
+    this.fin = mk(`uniform sampler2D t,b1,b2;uniform float hurt,glitch,time,fade,expo;uniform vec3 fcol;varying vec2 u;float h(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5);}
+      vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
+      void main(){vec2 c=u-.5;float r2=dot(c,c);vec2 w=u;if(glitch>0.){w.x+=(h(vec2(floor(u.y*40.),floor(time*24.)))-.5)*.05*glitch;w+=c*sin(time*30.+r2*30.)*.03*glitch;}
+      vec2 o=c*(r2*.006+glitch*.03);vec3 k=vec3(texture2D(t,w+o).r,texture2D(t,w).g,texture2D(t,w-o).b);k+=texture2D(b1,w).rgb*.45+texture2D(b2,w).rgb*.4;k*=expo;k=aces(k);k=pow(k,vec3(1./2.2));
+      k*=1.-r2*.75;k=mix(k,vec3(.55,.02,.08),clamp(hurt*(r2*2.6+.05),0.,.85));k+=(h(u*900.+fract(time))-.5)*.022;k=mix(k,fcol,fade);gl_FragColor=vec4(k,1.);}`, { t: { value: null }, b1: { value: null }, b2: { value: null }, hurt: { value: 0 }, glitch: { value: 0 }, time: { value: 0 }, fade: { value: 0 }, expo: { value: 1.25 }, fcol: { value: new THREE.Color(0, 0, 0) } });
+  }
+  size(w, h, s) { if (s !== this.main.samples) { this.main.dispose(); this.main.samples = s; } this.main.setSize(w, h); const f = v => Math.max(2, v | 0); this.a.forEach(t => t.setSize(f(w / 4), f(h / 4))); this.b.forEach(t => t.setSize(f(w / 12), f(h / 12))); }
+  pass(m, to) { this.q.material = m; this.r.setRenderTarget(to); this.r.render(this.sc, this.cam); }
+  run() { const { br, bl, fin, a, b, main } = this; br.uniforms.t.value = main.texture; br.uniforms.p.value.set(1 / main.width, 1 / main.height); this.pass(br, a[0]); const B = (src, dst, w, h) => { bl.uniforms.t.value = src.texture; bl.uniforms.d.value.set(w, h); this.pass(bl, dst); }; B(a[0], a[1], 1 / a[0].width, 0); B(a[1], a[0], 0, 1 / a[0].height); B(a[0], b[1], 1 / b[0].width, 0); B(b[1], b[0], 0, 1 / b[0].height); B(b[0], b[1], 1.8 / b[0].width, 0); B(b[1], b[0], 0, 1.8 / b[0].height); fin.uniforms.t.value = main.texture; fin.uniforms.b1.value = a[0].texture; fin.uniforms.b2.value = b[0].texture; this.pass(fin, null); }
+}
