@@ -1,5 +1,5 @@
 // Paylaşılan durum ve küçük yardımcılar
-export const G = { time: 0, power: 1, shake: 0, enemies: [], npcs: [], doors: [], items: [], uses: [], props: [], flags: {}, stage: 0, state: 'menu', diff: 1, settings: { sens: 1, vol: .8, quality: 'high', voice: true, invert: false, fov: 78 } };
+export const G = { time: 0, power: 1, shake: 0, enemies: [], npcs: [], doors: [], items: [], uses: [], props: [], flags: {}, stage: 0, state: 'menu', diff: 1, settings: { sens: 1, vol: .8, quality: 'high', voice: true, invert: false, pad: false, fov: 78 } };
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
