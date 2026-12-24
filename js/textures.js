@@ -1,4 +1,5 @@
 // Tüm dokular kodla üretilir: dışarıdan hiçbir görsel kullanılmaz
+import { tr } from './lang.js';
 import * as THREE from 'three';
 import { fbm, noise2, rng, clamp } from './g.js';
 const S = 512, F = new Float32Array(S * S), Fine = new Float32Array(S * S), Crack = new Float32Array(S * S);
@@ -58,7 +59,7 @@ export const texNames = Object.keys(defs);
 export function makeTexture(n) { TEX[n] = build(...defs[n]); }
 export function labelTexture(lines, { w = 512, h = 128, bg = '#1d4f52', fg = '#f4ece6', size = 54, align = 'center' } = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = fg; g.textBaseline = 'middle'; g.textAlign = align;
-  lines = [].concat(lines); lines.forEach((t, i) => { g.font = `700 ${i ? size * .6 : size}px Saira, "Arial Narrow", sans-serif`; g.fillText(t, align === 'center' ? w / 2 : 24, h * (i + .5) / lines.length + 3, w - 30); });
+  lines = [].concat(lines).map(tr); lines.forEach((t, i) => { g.font = `700 ${i ? size * .6 : size}px Saira, "Arial Narrow", sans-serif`; g.fillText(t, align === 'center' ? w / 2 : 24, h * (i + .5) / lines.length + 3, w - 30); });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 export function glowTexture() { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.2, 'rgba(255,255,255,.45)'); r.addColorStop(.5, 'rgba(255,255,255,.1)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); }

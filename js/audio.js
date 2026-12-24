@@ -1,4 +1,5 @@
 // Bütün sesler WebAudio ile anlık üretilir
+import { lang } from './lang.js';
 import { G, clamp, rnd } from './g.js';
 let ac, master, wet, noise, mus, on = false; const loops = {};
 export const listener = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -52,4 +53,4 @@ export function music(target) { // target 0 sakin, 1 çatışma, 2 final
   if (!on || ac.state !== 'running') return; const t = ac.currentTime; level += (target - level) * .02; if (nextT < t - .5) nextT = t + .05;
   while (nextT < t + .15) { const s = beat++ % 16; if (level > .25) { const v = clamp(level, 0, 1) * .5; if (bass[s]) T_(mus, nextT, .16, bass[s], bass[s], v, 'sawtooth'); if (s % 4 === 0) T_(mus, nextT, .14, 130, 38, v * 1.6); if (s % 8 === 4) N_(mus, nextT, .12, 2600, 900, v * .7, 'bandpass', .8); N_(mus, nextT, .03, 9000, 7000, v * (s % 2 ? .1 : .2), 'highpass'); if (level > 1.2) T_(mus, nextT, .2, arp[beat % 8], arp[beat % 8], .16, 'square'); } else if (s === 0 && beat % 64 === 1) { const f = [55, 65.4, 49][Math.random() * 3 | 0]; T_(mus, nextT, 7, f, f, .3, 'triangle', 3); T_(mus, nextT + 1, 6, f * 3, f * 3.01, .07, 'sine', 3); } nextT += .125; }
 }
-export function say(text) { try { if (!G.settings.voice || !window.speechSynthesis) return; const v = speechSynthesis.getVoices().find(v => v.lang.startsWith('tr')); if (!v) return; const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = 'tr-TR'; u.rate = .95; u.pitch = .7; u.volume = G.settings.vol; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch { } }
+export function say(text) { try { if (!G.settings.voice || !window.speechSynthesis) return; const v = speechSynthesis.getVoices().find(v => v.lang.startsWith(lang)); if (!v) return; const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = .95; u.pitch = .7; u.volume = G.settings.vol; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch { } }

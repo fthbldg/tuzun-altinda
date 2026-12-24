@@ -1,6 +1,7 @@
 // Hikâye akışı: aşamalar, diyaloglar, tetikleyiciler
 import * as THREE from 'three';
 import { G, clamp, damp, rnd } from './g.js';
+import { tr } from './lang.js';
 import { dyn, dynBox, dynMat, probe, U } from './world.js';
 import { door, D, crate, item, use, station } from './level.js';
 import { spawn, npc, removeNpc, Kit, GEO, wake } from './entities.js';
@@ -11,7 +12,7 @@ import { give, select, clearLater } from './player.js';
 const { bx, cyl, octa, cone, ico, tor } = GEO;
 /* ---- diyalog ve zaman çizelgesi ---- */
 let q = [], cur = null, script = []; const C = { KEMAL: '#ffd27a', NERMİN: '#ff9cc6', SELİN: '#8fe6b8', İSTASYON: '#8fe3e6', BARIŞ: '#cfd6ff', 'DR. ARAS': '#f4ece6', KORO: '#ff5aa6', OPERATÖR: '#cfd6ff' };
-export function talk(...l) { for (const [w, t, d, f] of l) q.push({ w, t, d: d || 1.4 + t.length * .056, f }); }
+export function talk(...l) { for (const [w, s, d, f] of l) { const t = tr(s); q.push({ w, t, d: d || 1.4 + t.length * .056, f }); } }
 export function hush() { q = []; cur = null; G.ui.sub(null); }
 const at = (t, f) => script.push({ t, f });
 export function updateTalk(dt) { for (let i = script.length; i--;) { script[i].t -= dt; } const due = script.filter(s => s.t <= 0); script = script.filter(s => s.t > 0); due.forEach(s => s.f()); if (cur) { cur.d -= dt; if (cur.d <= 0) { const f = cur.f; cur = null; G.ui.sub(null); f && f(); } } if (!cur && q.length) { cur = q.shift(); G.ui.sub(cur.w, cur.t, C[cur.w] || '#fff'); const n = G.npcs.find(n => n.name === cur.w); if (n) n.talk = cur.d; else if (cur.w !== 'DR. ARAS' && cur.w !== 'KORO') play('radio'); if (cur.w === 'İSTASYON') voice(cur.t); } }
